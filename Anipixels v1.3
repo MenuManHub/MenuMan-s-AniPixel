@@ -1,0 +1,298 @@
+--[[ 
+    MenuMan's AniPixels Admin Menu
+    UI Library: Rayfield
+    Theme: Serenity
+]]
+
+-- Load Rayfield UI Library
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- Variables to store entered values
+local EnteredSpeed = 20
+local EnteredJump = 50
+
+-- Create Window
+local Window = Rayfield:CreateWindow({
+   Name = "MenuMan's AniPixels",
+   Icon = 0,
+   LoadingTitle = "MenuMan's AniPixels",
+   LoadingSubtitle = "By: DurDom",
+   ShowText = "AniPixels",
+   Theme = "Serenity",
+
+   ToggleUIKeybind = Enum.KeyCode.Insert,
+
+   DisableRayfieldPrompts = false,
+   DisableBuildWarnings = false,
+
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "MenuManAniPixels",
+      FileName = "AdminConfig"
+   },
+
+   Discord = {
+      Enabled = false,
+      Invite = "",
+      RememberJoins = true
+   },
+
+   KeySystem = false
+})
+
+----------------------------------------------------------------
+-- PLAYER TAB
+----------------------------------------------------------------
+
+local PlayerTab = Window:CreateTab("Player", 4483362458)
+
+----------------------------------------------------------------
+-- SPEED SECTION
+----------------------------------------------------------------
+
+PlayerTab:CreateSection("WalkSpeed")
+
+
+-- Textbox for speed
+local SpeedBox = PlayerTab:CreateInput({
+   Name = "Speed Value",
+   PlaceholderText = "Type a number",
+   RemoveTextAfterFocusLost = false,
+   Callback = function(Text)
+        local num = tonumber(Text)
+        if num then
+            EnteredSpeed = num
+        end
+   end,
+})
+
+-- Toggle for speed
+local SpeedToggle = PlayerTab:CreateToggle({
+   Name = "Set Speed",
+   CurrentValue = false,
+   Flag = "SetSpeedToggle",
+   Callback = function(Value)
+
+        local player = game.Players.LocalPlayer
+        local character = player.Character or player.CharacterAdded:Wait()
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+        if humanoid then
+            if Value then
+                humanoid.WalkSpeed = EnteredSpeed
+            else
+                humanoid.WalkSpeed = 20
+            end
+        end
+
+   end,
+})
+
+----------------------------------------------------------------
+-- JUMP SECTION
+----------------------------------------------------------------
+
+PlayerTab:CreateSection("JumpPower")
+
+
+-- Textbox for jump power
+local JumpBox = PlayerTab:CreateInput({
+   Name = "JumpPower Value",
+   PlaceholderText = "Type a number",
+   RemoveTextAfterFocusLost = false,
+   Callback = function(Text)
+        local num = tonumber(Text)
+        if num then
+            EnteredJump = num
+        end
+   end,
+})
+
+-- Toggle for jump power
+local JumpToggle = PlayerTab:CreateToggle({
+   Name = "Set JumpPower",
+   CurrentValue = false,
+   Flag = "SetJumpToggle",
+   Callback = function(Value)
+
+        local player = game.Players.LocalPlayer
+        local character = player.Character or player.CharacterAdded:Wait()
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+        if humanoid then
+            if Value then
+                humanoid.JumpPower = EnteredJump
+            else
+                humanoid.JumpPower = 50
+            end
+        end
+
+   end,
+})
+
+----------------------------------------------------------------
+-- GAME TAB (EMPTY)
+----------------------------------------------------------------
+
+local GameTab = Window:CreateTab("Game", 4483362458)
+
+GameTab:CreateSection("World")
+
+GameTab:CreateToggle({
+   Name = "Unlock All Areas",
+   CurrentValue = false,
+   Flag = "UnlockAreasToggle",
+   Callback = function(Value)
+
+        local DoorsModel = workspace:WaitForChild("Map"):WaitForChild("Doors")
+
+        for _, obj in ipairs(DoorsModel:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                if Value then
+                    obj.CanCollide = false
+                else
+                    obj.CanCollide = true
+                end
+            end
+        end
+
+   end,
+})
+
+----------------------------------------------------------------
+-- Collect Dragon Balls Button
+----------------------------------------------------------------
+
+GameTab:CreateSection("Dragon Balls")
+
+GameTab:CreateButton({
+    Name = "Collect Dragon Balls",
+    Callback = function()
+        local player = game.Players.LocalPlayer
+        local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        local RepStorage = game:GetService("ReplicatedStorage")
+        
+        -- First path: DragonBalls folder
+        local DragonBallsFolder = RepStorage:WaitForChild("Assets"):WaitForChild("DragonBalls")
+        for _, part in ipairs(DragonBallsFolder:GetChildren()) do
+            if part:IsA("BasePart") then
+                hrp.CFrame = part.CFrame + Vector3.new(0, 3, 0) -- slightly above to prevent clipping
+                task.wait(0.3)
+            end
+        end
+
+        
+    end,
+})
+
+----------------------------------------------------------------
+-- LOCATE MOBS TAB (FIXED)
+----------------------------------------------------------------
+
+local LocateTab = Window:CreateTab("Locate Mobs", 4483362458)
+LocateTab:CreateSection("Mob Finder")
+
+local CampaignFolder = workspace:WaitForChild("Campaign")
+local RequestBattle = game:GetService("ReplicatedStorage"):WaitForChild("Events"):WaitForChild("RequestBattle")
+
+-- Table to store mob names
+local MobList = {}
+local MobToModel = {}
+
+-- Scan Campaign folder
+for _, CampaignModel in ipairs(CampaignFolder:GetChildren()) do
+    if CampaignModel:IsA("Model") then
+        
+        -- Find the first Folder inside the model
+        local MobFolder
+        for _, child in ipairs(CampaignModel:GetChildren()) do
+            if child:IsA("Folder") then
+                MobFolder = child
+                break
+            end
+        end
+        
+        if MobFolder then
+            for _, Mob in ipairs(MobFolder:GetChildren()) do
+                -- Only take BaseParts or any object (your mobs are parts)
+                table.insert(MobList, Mob.Name)
+                MobToModel[Mob.Name] = CampaignModel.Name
+            end
+        end
+    end
+end
+
+table.sort(MobList)
+
+-- Create Dropdown with mob names
+local MobDropdown = LocateTab:CreateDropdown({
+   Name = "Select Mob",
+   Options = MobList,
+   CurrentOption = {},
+   MultipleOptions = false,
+   Flag = "MobSelector",
+   Callback = function(Options)
+        local SelectedMob = Options[1]
+
+        if SelectedMob and MobToModel[SelectedMob] then
+            local ModelName = MobToModel[SelectedMob]
+            local args = {workspace:WaitForChild("Campaign"):WaitForChild(ModelName)}
+            RequestBattle:FireServer(unpack(args))
+        end
+   end,
+})
+----------------------------------------------------------------
+-- CODES TAB
+----------------------------------------------------------------
+
+local CodesTab = Window:CreateTab("Codes", 4483362458)
+
+CodesTab:CreateSection("Game Codes")
+
+CodesTab:CreateButton({
+   Name = "Use all game codes!",
+   Callback = function()
+
+        local ReplicatedStorage = game:GetService("ReplicatedStorage")
+        local ClaimRemote = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Claim")
+
+        local Codes = {
+            "CandyVegito",
+            "Gojo (Legs)",
+            "Doppio",
+            "FreeDragonBall",
+            "SRY4DELAY1",
+            "SRY4DELAY2",
+            "SRY4DELAY3",
+            "SRY4DELAY4",
+            "SRY4DELAY5",
+            "MagicalFairy",
+            "AnothaOne"
+        }
+
+        for _, code in ipairs(Codes) do
+            ClaimRemote:FireServer(code)
+            task.wait(2)
+        end
+
+        Rayfield:Notify({
+            Title = "Codes Redeemed",
+            Content = "All available codes were used.",
+            Duration = 5
+        })
+
+   end,
+})
+
+----------------------------------------------------------------
+-- Notification when menu loads
+----------------------------------------------------------------
+
+Rayfield:Notify({
+   Title = "MenuMan's AniPixels",
+   Content = "Admin Menu Loaded Successfully",
+   Duration = 5,
+   Image = 4483362458,
+})
